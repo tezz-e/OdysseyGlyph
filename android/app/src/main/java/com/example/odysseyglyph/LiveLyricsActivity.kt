@@ -195,7 +195,7 @@ class LiveLyricsActivity : AppCompatActivity(), MusicPlaybackState.StateChangeLi
                 else -> 0 // Flash
             }
             prefs.edit().putInt("live_anim_style", style).apply()
-            val previewLabel = if (style == 3) "MORE\nTEXT" else "STYLE"
+            val previewLabel = if (style == 3) "READ\nPHRASE\nMODE" else "STYLE"
             triggerMatrixStylePreview(previewLabel, currentFontStyle, style)
         }
         
@@ -298,7 +298,7 @@ class LiveLyricsActivity : AppCompatActivity(), MusicPlaybackState.StateChangeLi
             val currentAnimPref = prefs.getInt("live_anim_style", 0)
             val fontLabel = when (currentFontStyle) {
                 GlyphFontEngine.FontStyle.PIXEL_TINY, GlyphFontEngine.FontStyle.MICRO_3X5 ->
-                    if (currentAnimPref == 3) "MORE\nTEXT" else "PIXEL"
+                    if (currentAnimPref == 3) "READ\nPHRASE\nMODE" else "PIXEL"
                 GlyphFontEngine.FontStyle.SMOOTH -> "SMOOTH"
                 GlyphFontEngine.FontStyle.BLOCK_BOLD -> "BLOCK"
             }

@@ -264,7 +264,9 @@ object LrcUtils {
         val pages = mutableListOf<PhrasePage>()
         val singleLineMax = 23f
         val canStack = (renderStyle == GlyphFontEngine.FontStyle.MICRO_3X5)
-        val stackedLineMax = 21f
+        val twoLineMax = 21f
+        val threeLineEdgeMax = 17f
+        val threeLineMidMax = 23f
 
         var idx = 0
         while (idx < words.size) {
@@ -272,7 +274,8 @@ object LrcUtils {
             var bestText = ""
             var bestWidth = 0f
 
-            for (end in idx until words.size) {
+            val maxEnd = kotlin.math.min(words.lastIndex, idx + 8)
+            for (end in idx..maxEnd) {
                 val slice = words.subList(idx, end + 1)
                 val oneLine = slice.joinToString(" ")
                 val oneW = GlyphFontEngine.measureTextWidth(oneLine, renderStyle, autoScale = false)
@@ -293,7 +296,7 @@ object LrcUtils {
                         val r2 = words.subList(split + 1, end + 1).joinToString(" ")
                         val w1 = GlyphFontEngine.measureTextWidth(r1, renderStyle, autoScale = false)
                         val w2 = GlyphFontEngine.measureTextWidth(r2, renderStyle, autoScale = false)
-                        if (w1 <= stackedLineMax && w2 <= stackedLineMax) {
+                        if (w1 <= twoLineMax && w2 <= twoLineMax) {
                             val diff = kotlin.math.abs(w1 - w2)
                             if (diff < bestSplitDiff) {
                                 bestSplitDiff = diff
@@ -309,10 +312,51 @@ object LrcUtils {
                         bestWidth = splitMaxW
                         continue
                     }
+
+                    if (slice.size >= 3) {
+                        var bestTriDiff = Float.MAX_VALUE
+                        var triCandidate: String? = null
+                        var triMaxW = 0f
+
+                        for (s1 in idx until end - 1) {
+                            val r1 = words.subList(idx, s1 + 1).joinToString(" ")
+                            val w1 = GlyphFontEngine.measureTextWidth(r1, renderStyle, autoScale = false)
+                            if (w1 > threeLineEdgeMax) break
+
+                            for (s2 in s1 + 1 until end) {
+                                val r2 = words.subList(s1 + 1, s2 + 1).joinToString(" ")
+                                val w2 = GlyphFontEngine.measureTextWidth(r2, renderStyle, autoScale = false)
+                                if (w2 > threeLineMidMax) break
+
+                                val r3 = words.subList(s2 + 1, end + 1).joinToString(" ")
+                                val w3 = GlyphFontEngine.measureTextWidth(r3, renderStyle, autoScale = false)
+                                if (w3 <= threeLineEdgeMax) {
+                                    // Prefer even top/bottom symmetry and well-filled middle row
+                                    val edgeDiff = kotlin.math.abs(w1 - w3)
+                                    val midBalance = kotlin.math.abs(w2 - (w1 + w3) / 2f) * 0.5f
+                                    val score = edgeDiff + midBalance
+                                    if (score < bestTriDiff) {
+                                        bestTriDiff = score
+                                        triCandidate = "$r1\n$r2\n$r3"
+                                        triMaxW = kotlin.math.max(w2, kotlin.math.max(w1, w3))
+                                    }
+                                }
+                            }
+                        }
+
+                        if (triCandidate != null) {
+                            bestEnd = end
+                            bestText = triCandidate
+                            bestWidth = triMaxW
+                            continue
+                        }
+                    }
                 }
 
-                // Adding any more words will only increase width
-                break
+                // Stop scanning further once combined single-line width exceeds total 3-row capacity
+                if (!canStack || oneW > 61f) {
+                    break
+                }
             }
 
             if (bestEnd >= idx) {
@@ -335,7 +379,7 @@ object LrcUtils {
                         val p2 = word.substring(cut)
                         val w1 = GlyphFontEngine.measureTextWidth(p1, renderStyle, autoScale = false)
                         val w2 = GlyphFontEngine.measureTextWidth(p2, renderStyle, autoScale = false)
-                        if (w1 <= stackedLineMax && w2 <= stackedLineMax) {
+                        if (w1 <= twoLineMax && w2 <= twoLineMax) {
                             val diff = kotlin.math.abs(w1 - w2)
                             if (diff < bestDiff) {
                                 bestDiff = diff

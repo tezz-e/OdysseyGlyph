@@ -46,6 +46,34 @@ class PhraseLyricsTest {
     }
 
     @Test
+    fun micro3x5_renderThreeLines_usesFullVerticalSpanInsideCircle() {
+        val frame = GlyphFontEngine.renderTextFrame("READ\nPHRASE\nMODE", GlyphFontEngine.FontStyle.MICRO_3X5, 0f)
+        assertEquals(625, frame.size)
+
+        for (y in 0 until 25) {
+            for (x in 0 until 25) {
+                val dx = x - 12
+                val dy = y - 12
+                if (dx * dx + dy * dy > 144) {
+                    assertEquals("Pixel ($x,$y) outside circle must be 0", 0.toByte(), frame[y * 25 + x])
+                }
+            }
+        }
+
+        val topLit = (4..8).sumOf { y -> (0..24).count { x -> frame[y * 25 + x] != 0.toByte() } }
+        val gap1Lit = (0..24).count { x -> frame[9 * 25 + x] != 0.toByte() }
+        val midLit = (10..14).sumOf { y -> (0..24).count { x -> frame[y * 25 + x] != 0.toByte() } }
+        val gap2Lit = (0..24).count { x -> frame[15 * 25 + x] != 0.toByte() }
+        val botLit = (16..20).sumOf { y -> (0..24).count { x -> frame[y * 25 + x] != 0.toByte() } }
+
+        assertTrue(topLit > 0)
+        assertEquals("Row 9 separator must be blank", 0, gap1Lit)
+        assertTrue(midLit > 0)
+        assertEquals("Row 15 separator must be blank", 0, gap2Lit)
+        assertTrue(botLit > 0)
+    }
+
+    @Test
     fun phraseMode_packsMultiWordLineWithoutBlackStrobeGaps() {
         val lines = listOf(
             1000L to "We go fast don't stop",
@@ -75,8 +103,8 @@ class PhraseLyricsTest {
         assertEquals(0, blankCount)
         assertEquals(listOf("We go\nfast", "don't\nstop"), seenPages)
 
-        // Verify 22px word ("gonna") avoids 21px stacked circle edge clipping while stacking "give\nyou up"
-        val chorusLines = listOf(1000L to "Never gonna give you up", 3200L to "Next")
+        // Verify 3-line packing fits 3+ words across [17px, 23px, 17px] including a 22px middle word
+        val chorusLines = listOf(1000L to "I'm gonna give you up", 3200L to "Next")
         val chorusPages = mutableListOf<String>()
         for (t in 1020L..3150L step 40L) {
             val frame = LrcUtils.getFrameTextAtTime(chorusLines, t, GlyphFontEngine.FontStyle.PIXEL_TINY, 3)
@@ -84,13 +112,13 @@ class PhraseLyricsTest {
                 chorusPages.add(frame.first)
             }
         }
-        assertEquals(listOf("Never", "gonna", "give\nyou up"), chorusPages)
+        assertEquals(listOf("I'm\ngonna\ngive", "you up"), chorusPages)
     }
 
     @Test
     fun phraseMode_insertsBriefBlinkWhenIdenticalPhraseRepeats() {
         val lines = listOf(
-            0L to "yeah yeah yeah yeah",
+            0L to "yeah yeah yeah yeah yeah yeah",
             2000L to "end"
         )
 
@@ -98,9 +126,9 @@ class PhraseLyricsTest {
         val repeatBoundary = LrcUtils.getFrameTextAtTime(lines, 1020L, GlyphFontEngine.FontStyle.PIXEL_TINY, 3)
         val afterBlink = LrcUtils.getFrameTextAtTime(lines, 1300L, GlyphFontEngine.FontStyle.PIXEL_TINY, 3)
 
-        assertEquals("yeah\nyeah", beforeMid?.first)
+        assertEquals("yeah\nyeah\nyeah", beforeMid?.first)
         assertEquals("", repeatBoundary?.first)
-        assertEquals("yeah\nyeah", afterBlink?.first)
+        assertEquals("yeah\nyeah\nyeah", afterBlink?.first)
     }
 
     @Test

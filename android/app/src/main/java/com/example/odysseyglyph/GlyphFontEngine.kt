@@ -141,17 +141,31 @@ object GlyphFontEngine {
         val output = ByteArray(625)
         if (text.isEmpty()) return output
         val lines = text.split("\n")
-        if (lines.size == 1) {
-            drawMicroLine(output, lines[0], kotlin.math.round(scrollOffsetX).toInt(), 10)
-        } else {
-            // Two rows (y=6..10 and y=13..17) leave a clean 2px black separator (y=11..12)
-            // and keep top/bottom corners inside the 21px circular chord width.
-            val rowStarts = intArrayOf(6, 13)
-            for (idx in 0 until minOf(2, lines.size)) {
-                val line = lines[idx]
-                val lineW = measureMicroLineWidth(line)
-                val lineX = kotlin.math.round((25f - lineW) / 2f).toInt()
-                drawMicroLine(output, line, lineX, rowStarts[idx])
+        when (lines.size) {
+            1 -> {
+                drawMicroLine(output, lines[0], kotlin.math.round(scrollOffsetX).toInt(), 10)
+            }
+            2 -> {
+                // Two rows (y=6..10 and y=13..17) leave a clean 2px black separator (y=11..12)
+                // and keep top/bottom corners inside the 21px circular chord width.
+                val rowStarts = intArrayOf(6, 13)
+                for (idx in 0 until 2) {
+                    val line = lines[idx]
+                    val lineW = measureMicroLineWidth(line)
+                    val lineX = kotlin.math.round((25f - lineW) / 2f).toInt()
+                    drawMicroLine(output, line, lineX, rowStarts[idx])
+                }
+            }
+            else -> {
+                // Three rows (y=4..8, y=10..14, y=16..20) use 17px of vertical height
+                // with 1px black separators (y=9, y=15) and [17px, 23px, 17px] safe chord widths.
+                val rowStarts = intArrayOf(4, 10, 16)
+                for (idx in 0 until 3) {
+                    val line = lines[idx]
+                    val lineW = measureMicroLineWidth(line)
+                    val lineX = kotlin.math.round((25f - lineW) / 2f).toInt()
+                    drawMicroLine(output, line, lineX, rowStarts[idx])
+                }
             }
         }
         return output
