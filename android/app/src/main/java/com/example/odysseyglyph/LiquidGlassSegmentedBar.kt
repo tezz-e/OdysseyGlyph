@@ -403,6 +403,13 @@ class LiquidGlassSegmentedBar @JvmOverloads constructor(
         // 3. Draw Segment Titles with Smoothstep Overlap Crossfade
         val usableWidth = width.toFloat() - (thumbPadding * 2)
         val segmentWidth = usableWidth / segments.size
+        val baseTextSize = 12f * scaledDensity
+        textPaint.textSize = baseTextSize
+        val maxAllowedLabelWidth = segmentWidth * 0.86f
+        val widestLabel = segments.maxOfOrNull { textPaint.measureText(it.uppercase()) } ?: 0f
+        if (widestLabel > maxAllowedLabelWidth && widestLabel > 0f) {
+            textPaint.textSize = (baseTextSize * (maxAllowedLabelWidth / widestLabel)).coerceAtLeast(9f * scaledDensity)
+        }
         val textY = (height / 2f) - ((textPaint.descent() + textPaint.ascent()) / 2f)
         val thumbCenter = (thumbLeft + thumbRight) / 2f
 

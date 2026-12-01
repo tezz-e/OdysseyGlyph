@@ -323,7 +323,7 @@ class QuickSignalActivity : AppCompatActivity(), QuickSignalService.StateListene
         setupPresets()
 
         val fontStyleInt = when (currentFontStyle) {
-            GlyphFontEngine.FontStyle.PIXEL_TINY -> 0
+            GlyphFontEngine.FontStyle.PIXEL_TINY, GlyphFontEngine.FontStyle.MICRO_3X5 -> 0
             GlyphFontEngine.FontStyle.SMOOTH -> 1
             GlyphFontEngine.FontStyle.BLOCK_BOLD -> 2
         }

@@ -11,14 +11,171 @@ object GlyphFontEngine {
     enum class FontStyle {
         PIXEL_TINY,   // ~3x5 logical size using a tiny font size
         BLOCK_BOLD,   // ~5x5 bold
-        SMOOTH        // Anti-aliased smooth font
+        SMOOTH,       // Anti-aliased smooth font
+        MICRO_3X5     // Purpose-built crisp 3x5 bitmap font for high-density Phrase mode
+    }
+
+    private data class MicroGlyph(val width: Int, val rows: IntArray)
+
+    private val microFontMap: Map<Char, MicroGlyph> = mapOf(
+        'A' to MicroGlyph(3, intArrayOf(0b010, 0b101, 0b111, 0b101, 0b101)),
+        'B' to MicroGlyph(3, intArrayOf(0b110, 0b101, 0b110, 0b101, 0b110)),
+        'C' to MicroGlyph(3, intArrayOf(0b011, 0b100, 0b100, 0b100, 0b011)),
+        'D' to MicroGlyph(3, intArrayOf(0b110, 0b101, 0b101, 0b101, 0b110)),
+        'E' to MicroGlyph(3, intArrayOf(0b111, 0b100, 0b110, 0b100, 0b111)),
+        'F' to MicroGlyph(3, intArrayOf(0b111, 0b100, 0b110, 0b100, 0b100)),
+        'G' to MicroGlyph(4, intArrayOf(0b0111, 0b1000, 0b1011, 0b1001, 0b0110)),
+        'H' to MicroGlyph(3, intArrayOf(0b101, 0b101, 0b111, 0b101, 0b101)),
+        'I' to MicroGlyph(3, intArrayOf(0b111, 0b010, 0b010, 0b010, 0b111)),
+        'J' to MicroGlyph(3, intArrayOf(0b001, 0b001, 0b001, 0b101, 0b010)),
+        'K' to MicroGlyph(3, intArrayOf(0b101, 0b101, 0b110, 0b101, 0b101)),
+        'L' to MicroGlyph(3, intArrayOf(0b100, 0b100, 0b100, 0b100, 0b111)),
+        'M' to MicroGlyph(5, intArrayOf(0b10001, 0b11011, 0b10101, 0b10001, 0b10001)),
+        'N' to MicroGlyph(4, intArrayOf(0b1001, 0b1101, 0b1011, 0b1001, 0b1001)),
+        'O' to MicroGlyph(3, intArrayOf(0b010, 0b101, 0b101, 0b101, 0b010)),
+        'P' to MicroGlyph(3, intArrayOf(0b110, 0b101, 0b110, 0b100, 0b100)),
+        'Q' to MicroGlyph(4, intArrayOf(0b0110, 0b1001, 0b1001, 0b0111, 0b0001)),
+        'R' to MicroGlyph(3, intArrayOf(0b110, 0b101, 0b110, 0b101, 0b101)),
+        'S' to MicroGlyph(3, intArrayOf(0b011, 0b100, 0b010, 0b001, 0b110)),
+        'T' to MicroGlyph(3, intArrayOf(0b111, 0b010, 0b010, 0b010, 0b010)),
+        'U' to MicroGlyph(3, intArrayOf(0b101, 0b101, 0b101, 0b101, 0b111)),
+        'V' to MicroGlyph(3, intArrayOf(0b101, 0b101, 0b101, 0b101, 0b010)),
+        'W' to MicroGlyph(5, intArrayOf(0b10001, 0b10001, 0b10101, 0b11011, 0b10001)),
+        'X' to MicroGlyph(3, intArrayOf(0b101, 0b101, 0b010, 0b101, 0b101)),
+        'Y' to MicroGlyph(3, intArrayOf(0b101, 0b101, 0b010, 0b010, 0b010)),
+        'Z' to MicroGlyph(3, intArrayOf(0b111, 0b001, 0b010, 0b100, 0b111)),
+        '0' to MicroGlyph(3, intArrayOf(0b111, 0b101, 0b101, 0b101, 0b111)),
+        '1' to MicroGlyph(3, intArrayOf(0b010, 0b110, 0b010, 0b010, 0b111)),
+        '2' to MicroGlyph(3, intArrayOf(0b110, 0b001, 0b010, 0b100, 0b111)),
+        '3' to MicroGlyph(3, intArrayOf(0b110, 0b001, 0b010, 0b001, 0b110)),
+        '4' to MicroGlyph(3, intArrayOf(0b101, 0b101, 0b111, 0b001, 0b001)),
+        '5' to MicroGlyph(3, intArrayOf(0b111, 0b100, 0b110, 0b001, 0b110)),
+        '6' to MicroGlyph(3, intArrayOf(0b011, 0b100, 0b111, 0b101, 0b111)),
+        '7' to MicroGlyph(3, intArrayOf(0b111, 0b001, 0b010, 0b010, 0b010)),
+        '8' to MicroGlyph(3, intArrayOf(0b111, 0b101, 0b111, 0b101, 0b111)),
+        '9' to MicroGlyph(3, intArrayOf(0b111, 0b101, 0b111, 0b001, 0b110)),
+        '\'' to MicroGlyph(1, intArrayOf(0b1, 0b1, 0b0, 0b0, 0b0)),
+        '-' to MicroGlyph(2, intArrayOf(0b00, 0b00, 0b11, 0b00, 0b00)),
+        ',' to MicroGlyph(2, intArrayOf(0b00, 0b00, 0b00, 0b01, 0b10)),
+        '.' to MicroGlyph(1, intArrayOf(0b0, 0b0, 0b0, 0b0, 0b1)),
+        '!' to MicroGlyph(1, intArrayOf(0b1, 0b1, 0b1, 0b0, 0b1)),
+        '?' to MicroGlyph(3, intArrayOf(0b110, 0b001, 0b010, 0b000, 0b010)),
+        ':' to MicroGlyph(1, intArrayOf(0b0, 0b1, 0b0, 0b1, 0b0)),
+        ';' to MicroGlyph(2, intArrayOf(0b00, 0b01, 0b00, 0b01, 0b10)),
+        '/' to MicroGlyph(3, intArrayOf(0b001, 0b001, 0b010, 0b100, 0b100)),
+        '+' to MicroGlyph(3, intArrayOf(0b000, 0b010, 0b111, 0b010, 0b000)),
+        '(' to MicroGlyph(2, intArrayOf(0b01, 0b10, 0b10, 0b10, 0b01)),
+        ')' to MicroGlyph(2, intArrayOf(0b10, 0b01, 0b01, 0b01, 0b10)),
+        '"' to MicroGlyph(3, intArrayOf(0b101, 0b101, 0b000, 0b000, 0b000)),
+        '&' to MicroGlyph(3, intArrayOf(0b010, 0b101, 0b010, 0b101, 0b011)),
+        '*' to MicroGlyph(3, intArrayOf(0b101, 0b010, 0b101, 0b000, 0b000)),
+        '_' to MicroGlyph(3, intArrayOf(0b000, 0b000, 0b000, 0b000, 0b111)),
+        '=' to MicroGlyph(3, intArrayOf(0b000, 0b111, 0b000, 0b111, 0b000)),
+        '#' to MicroGlyph(3, intArrayOf(0b101, 0b111, 0b101, 0b111, 0b101))
+    )
+
+    private val fallbackMicroGlyph = MicroGlyph(2, intArrayOf(0b00, 0b00, 0b01, 0b00, 0b00))
+
+    private fun resolveMicroGlyph(ch: Char): MicroGlyph? {
+        if (ch == ' ') return null
+        return microFontMap[ch.uppercaseChar()] ?: fallbackMicroGlyph
+    }
+
+    private fun measureMicroLineWidth(line: String): Int {
+        if (line.isEmpty()) return 0
+        var width = 0
+        for (i in line.indices) {
+            val ch = line[i]
+            if (ch == ' ') {
+                width += 2
+            } else {
+                val glyph = resolveMicroGlyph(ch)!!
+                width += glyph.width
+                if (i + 1 < line.length && line[i + 1] != ' ') {
+                    width += 1
+                }
+            }
+        }
+        return width
+    }
+
+    private fun measureMicroTextWidth(text: String): Float {
+        val lines = text.split("\n")
+        return (lines.maxOfOrNull { measureMicroLineWidth(it) } ?: 0).toFloat()
+    }
+
+    private fun drawMicroLine(output: ByteArray, line: String, startX: Int, startY: Int) {
+        var cursorX = startX
+        for (i in line.indices) {
+            val ch = line[i]
+            if (ch == ' ') {
+                cursorX += 2
+                continue
+            }
+            val glyph = resolveMicroGlyph(ch)!!
+            for (row in 0 until 5) {
+                val py = startY + row
+                if (py !in 0..24) continue
+                val rowBits = glyph.rows[row]
+                for (col in 0 until glyph.width) {
+                    val px = cursorX + col
+                    if (px !in 0..24) continue
+                    val bit = (rowBits shr (glyph.width - 1 - col)) and 1
+                    if (bit == 1) {
+                        val dx = px - 12
+                        val dy = py - 12
+                        if (dx * dx + dy * dy <= 144) {
+                            output[py * 25 + px] = 255.toByte()
+                        }
+                    }
+                }
+            }
+            cursorX += glyph.width
+            if (i + 1 < line.length && line[i + 1] != ' ') {
+                cursorX += 1
+            }
+        }
+    }
+
+    private fun renderMicroTextFrame(text: String, scrollOffsetX: Float): ByteArray {
+        val output = ByteArray(625)
+        if (text.isEmpty()) return output
+        val lines = text.split("\n")
+        when (lines.size) {
+            1 -> {
+                drawMicroLine(output, lines[0], kotlin.math.round(scrollOffsetX).toInt(), 10)
+            }
+            2 -> {
+                // Two rows (y=6..10 and y=13..17) leave a clean 2px black separator (y=11..12)
+                // and keep top/bottom corners inside the 21px circular chord width.
+                val rowStarts = intArrayOf(6, 13)
+                for (idx in 0 until 2) {
+                    val line = lines[idx]
+                    val lineW = measureMicroLineWidth(line)
+                    val lineX = kotlin.math.round((25f - lineW) / 2f).toInt()
+                    drawMicroLine(output, line, lineX, rowStarts[idx])
+                }
+            }
+            else -> {
+                // Three rows (y=4..8, y=10..14, y=16..20) use 17px of vertical height
+                // with 1px black separators (y=9, y=15) and [17px, 23px, 17px] safe chord widths.
+                val rowStarts = intArrayOf(4, 10, 16)
+                for (idx in 0 until 3) {
+                    val line = lines[idx]
+                    val lineW = measureMicroLineWidth(line)
+                    val lineX = kotlin.math.round((25f - lineW) / 2f).toInt()
+                    drawMicroLine(output, line, lineX, rowStarts[idx])
+                }
+            }
+        }
+        return output
     }
     
     private fun getConfiguredPaint(text: String, style: FontStyle, autoScale: Boolean): Paint {
         val paint = Paint()
         paint.color = Color.WHITE
         when (style) {
-            FontStyle.PIXEL_TINY -> {
+            FontStyle.PIXEL_TINY, FontStyle.MICRO_3X5 -> {
                 paint.typeface = Typeface.MONOSPACE
                 paint.textSize = 9f
                 paint.isAntiAlias = false
@@ -61,6 +218,9 @@ object GlyphFontEngine {
      * @return 625-byte array of brightness values (0-255).
      */
     fun renderTextFrame(text: String, style: FontStyle, scrollOffsetX: Float, autoScale: Boolean = false): ByteArray {
+        if (style == FontStyle.MICRO_3X5) {
+            return renderMicroTextFrame(text, scrollOffsetX)
+        }
         val bitmap = Bitmap.createBitmap(25, 25, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(Color.BLACK)
@@ -132,6 +292,9 @@ object GlyphFontEngine {
      * Helper to measure text width for scrolling calculations.
      */
     fun measureTextWidth(text: String, style: FontStyle, autoScale: Boolean = false): Float {
+        if (style == FontStyle.MICRO_3X5) {
+            return measureMicroTextWidth(text)
+        }
         val paint = getConfiguredPaint(text, style, autoScale)
         val lines = text.split("\n")
         return lines.maxOfOrNull { paint.measureText(it) } ?: 0f

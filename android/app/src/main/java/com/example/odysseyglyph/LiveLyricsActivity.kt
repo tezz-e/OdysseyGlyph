@@ -183,17 +183,20 @@ class LiveLyricsActivity : AppCompatActivity(), MusicPlaybackState.StateChangeLi
         val initialAnimIndex = when (savedAnimStyle) {
             1 -> 2 // Scroll
             2 -> 1 // Hybrid
+            3 -> 3 // Phrase
             else -> 0 // Flash
         }
-        toggleAnimation.setSegments(listOf("Flash", "Hybrid", "Scroll"), initialIndex = initialAnimIndex)
+        toggleAnimation.setSegments(listOf("Flash", "Hybrid", "Scroll", "Phrase"), initialIndex = initialAnimIndex)
         toggleAnimation.onSegmentSelected = { index, _ ->
             val style = when (index) {
                 1 -> 2 // Hybrid
                 2 -> 1 // Scroll
+                3 -> 3 // Phrase
                 else -> 0 // Flash
             }
             prefs.edit().putInt("live_anim_style", style).apply()
-            triggerMatrixStylePreview("STYLE", currentFontStyle, if (style == 0) 0 else 1)
+            val previewLabel = if (style == 3) "READ\nPHRASE\nMODE" else "STYLE"
+            triggerMatrixStylePreview(previewLabel, currentFontStyle, style)
         }
         
         val tvSyncOffset: TextView = findViewById(R.id.tvSyncOffset)
@@ -264,7 +267,7 @@ class LiveLyricsActivity : AppCompatActivity(), MusicPlaybackState.StateChangeLi
         }
         
         val initialFontIndex = when (currentFontStyle) {
-            GlyphFontEngine.FontStyle.PIXEL_TINY -> 0
+            GlyphFontEngine.FontStyle.PIXEL_TINY, GlyphFontEngine.FontStyle.MICRO_3X5 -> 0
             GlyphFontEngine.FontStyle.SMOOTH -> 1
             GlyphFontEngine.FontStyle.BLOCK_BOLD -> 2
         }
@@ -277,7 +280,7 @@ class LiveLyricsActivity : AppCompatActivity(), MusicPlaybackState.StateChangeLi
                 else -> GlyphFontEngine.FontStyle.PIXEL_TINY
             }
             val styleInt = when (currentFontStyle) {
-                GlyphFontEngine.FontStyle.PIXEL_TINY -> 0
+                GlyphFontEngine.FontStyle.PIXEL_TINY, GlyphFontEngine.FontStyle.MICRO_3X5 -> 0
                 GlyphFontEngine.FontStyle.SMOOTH -> 1
                 GlyphFontEngine.FontStyle.BLOCK_BOLD -> 2
             }
@@ -292,13 +295,14 @@ class LiveLyricsActivity : AppCompatActivity(), MusicPlaybackState.StateChangeLi
                 startService(updateIntent)
             } catch (_: Exception) {}
 
+            val currentAnimPref = prefs.getInt("live_anim_style", 0)
             val fontLabel = when (currentFontStyle) {
-                GlyphFontEngine.FontStyle.PIXEL_TINY -> "PIXEL"
+                GlyphFontEngine.FontStyle.PIXEL_TINY, GlyphFontEngine.FontStyle.MICRO_3X5 ->
+                    if (currentAnimPref == 3) "READ\nPHRASE\nMODE" else "PIXEL"
                 GlyphFontEngine.FontStyle.SMOOTH -> "SMOOTH"
                 GlyphFontEngine.FontStyle.BLOCK_BOLD -> "BLOCK"
             }
-            val currentAnimPref = prefs.getInt("live_anim_style", 0)
-            triggerMatrixStylePreview(fontLabel, currentFontStyle, if (currentAnimPref == 0) 0 else 1)
+            triggerMatrixStylePreview(fontLabel, currentFontStyle, currentAnimPref)
         }
         
         switchFallback.isChecked = prefs.getBoolean("fallback_enabled", true)
@@ -403,10 +407,16 @@ class LiveLyricsActivity : AppCompatActivity(), MusicPlaybackState.StateChangeLi
     private fun triggerMatrixStylePreview(label: String, style: GlyphFontEngine.FontStyle, animMode: Int) {
         if (MusicPlaybackState.hasActiveSession && switchMaster.isChecked) return
         previewAnimator?.cancel()
-        val textWidth = GlyphFontEngine.measureTextWidth(label, style, autoScale = false)
-        if (animMode == 0) { // Flash
-            val centeredX = (25f - textWidth) / 2f
-            val frame = GlyphFontEngine.renderTextFrame(label, style, centeredX, autoScale = false)
+        val renderStyle = LrcUtils.effectiveFontStyle(style, animMode)
+        val previewText = if (animMode == 3 && renderStyle != GlyphFontEngine.FontStyle.MICRO_3X5 && label.contains('\n')) {
+            label.replace('\n', ' ')
+        } else {
+            label
+        }
+        val textWidth = GlyphFontEngine.measureTextWidth(previewText, renderStyle, autoScale = false)
+        if (animMode == 0 || (animMode == 3 && textWidth <= 24f)) { // Flash or static Phrase hold
+            val centeredX = if (previewText.contains('\n')) 0f else (25f - textWidth) / 2f
+            val frame = GlyphFontEngine.renderTextFrame(previewText, renderStyle, centeredX, autoScale = false)
             liveMatrixMirror.updateFrame(frame)
         } else { // Scroll / Hybrid
             val startX = 25f
@@ -416,7 +426,7 @@ class LiveLyricsActivity : AppCompatActivity(), MusicPlaybackState.StateChangeLi
                 interpolator = LinearInterpolator()
                 addUpdateListener { va ->
                     val curX = va.animatedValue as Float
-                    val frame = GlyphFontEngine.renderTextFrame(label, style, curX, autoScale = false)
+                    val frame = GlyphFontEngine.renderTextFrame(previewText, renderStyle, curX, autoScale = false)
                     liveMatrixMirror.updateFrame(frame)
                 }
                 start()

@@ -693,7 +693,8 @@ object VideoProcessor {
                     } else {
                         val frameText = frameData.first
                         val offsetX = frameData.second
-                        val frame = GlyphFontEngine.renderTextFrame(frameText, fontStyle, offsetX, autoScale = false)
+                        val renderStyle = LrcUtils.effectiveFontStyle(fontStyle, animationStyle)
+                        val frame = GlyphFontEngine.renderTextFrame(frameText, renderStyle, offsetX, autoScale = false)
                         finalFrames.add(frame)
                     }
                     
