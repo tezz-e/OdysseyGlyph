@@ -8,7 +8,7 @@ android {
     compileSdk 35
 
     defaultConfig {
-        applicationId "com.rickastley.glyphodyssey"
+        applicationId "com.tezze.glyphodyssey"
         minSdk 33
         targetSdk 35
         versionCode 4

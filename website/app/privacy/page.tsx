@@ -83,8 +83,8 @@ export default function PrivacyPage() {
           <h2 className={styles.h2}>4. Local Storage</h2>
           <p>All user animations, custom presets, and cached lyrics are stored in your device&apos;s private app directory:</p>
           <ul className={styles.list}>
-            <li>Saved presets (<code>/data/data/com.rickastley.glyphodyssey/files/presets</code>)</li>
-            <li>Offline lyrics database (<code>/data/data/com.rickastley.glyphodyssey/databases/odyssey_lyrics.db</code>)</li>
+            <li>Saved presets (<code>/data/data/com.tezze.glyphodyssey/files/presets</code>)</li>
+            <li>Offline lyrics database (<code>/data/data/com.tezze.glyphodyssey/databases/odyssey_lyrics.db</code>)</li>
           </ul>
           <p>Uninstalling the app removes all associated local data.</p>
         </section>

@@ -7,7 +7,7 @@ This document is the permanent single source of truth for the Glyph Odyssey proj
 ## 1. Project Identity & Origin Story
 
 - **Project Name**: Glyph Odyssey (Odyssey Glyph)
-- **Application ID**: `com.rickastley.glyphodyssey`
+- **Application ID**: `com.tezze.glyphodyssey`
 - **Package / Namespace**: `com.example.odysseyglyph`
 - **GitHub**: `https://github.com/tezz-e/OdysseyGlyph`
 - **Target Hardware**: Nothing Phone (3) (25×25 addressable rear monochrome LED array).
@@ -139,4 +139,4 @@ When generating user-facing copy, tutorial strings, dialog text, or release note
   - Unit tests & build: `cd android; .\gradlew.bat testDebugUnitTest assembleDebug`
   - Quick APK assemble: `cd android; .\gradlew.bat assembleDebug`
   - Install to device: `& "C:\Users\manee\AppData\Local\Android\Sdk\platform-tools\adb.exe" -s <device_id> install -r android/app/build/outputs/apk/debug/app-debug.apk`
-  - Launch: `& "C:\Users\manee\AppData\Local\Android\Sdk\platform-tools\adb.exe" -s <device_id> shell am start -n com.rickastley.glyphodyssey/com.example.odysseyglyph.MainActivity`
+  - Launch: `& "C:\Users\manee\AppData\Local\Android\Sdk\platform-tools\adb.exe" -s <device_id> shell am start -n com.tezze.glyphodyssey/com.example.odysseyglyph.MainActivity`

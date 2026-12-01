@@ -47,8 +47,8 @@ When Live Lyrics is active, the app queries the public LRCLib database (`https:/
 
 ## 4. Local Storage
 All user animations, custom presets, and cached lyrics are stored in your device's private app directory:
-- Saved presets (`/data/data/com.rickastley.glyphodyssey/files/presets`)
-- Offline lyrics database (`/data/data/com.rickastley.glyphodyssey/databases/odyssey_lyrics.db`)
+- Saved presets (`/data/data/com.tezze.glyphodyssey/files/presets`)
+- Offline lyrics database (`/data/data/com.tezze.glyphodyssey/databases/odyssey_lyrics.db`)
 
 Uninstalling the app removes all associated local data.
 
