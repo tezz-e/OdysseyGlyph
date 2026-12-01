@@ -200,7 +200,8 @@ class LiveLyricsService : Service(), MusicPlaybackState.StateChangeListener, Sha
                 visualizerHelper.stop()
                 val frameText = frameData.first
                 val offsetX = frameData.second
-                val frameBytes = GlyphFontEngine.renderTextFrame(frameText, fontStyle, offsetX, autoScale = false)
+                val renderStyle = LrcUtils.effectiveFontStyle(fontStyle, animStyle)
+                val frameBytes = GlyphFontEngine.renderTextFrame(frameText, renderStyle, offsetX, autoScale = false)
                 
                 val currentHash = frameBytes.contentHashCode()
                 if (currentHash != lastFrameHash) {

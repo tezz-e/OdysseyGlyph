@@ -2,6 +2,27 @@ package com.example.odysseyglyph
 
 object LrcUtils {
 
+    private data class PhrasePage(
+        val text: String,
+        val isMarquee: Boolean,
+        val widthPx: Float,
+        val weight: Float
+    )
+
+    @Volatile
+    private var cachedPhrasePages: Triple<String, GlyphFontEngine.FontStyle, List<PhrasePage>>? = null
+
+    fun effectiveFontStyle(
+        fontStyle: GlyphFontEngine.FontStyle,
+        animationStyle: Int
+    ): GlyphFontEngine.FontStyle {
+        return if (animationStyle == 3 && fontStyle == GlyphFontEngine.FontStyle.PIXEL_TINY) {
+            GlyphFontEngine.FontStyle.MICRO_3X5
+        } else {
+            fontStyle
+        }
+    }
+
     fun parseLrc(lrcContent: String): List<Pair<Long, String>> {
         val parsedLines = mutableListOf<Pair<Long, String>>()
         val lines = lrcContent.split("\n")
@@ -76,7 +97,9 @@ object LrcUtils {
         var frameText = ""
         var offsetX = 0f
 
-        if (animationStyle == 1) {
+        if (animationStyle == 3) {
+            return getPhraseFrameAtTime(text, timeSinceStart.toFloat(), lineDuration, effectiveFontStyle(fontStyle, animationStyle))
+        } else if (animationStyle == 1) {
             // Scroll Left
             frameText = text
             val textWidth = GlyphFontEngine.measureTextWidth(text, fontStyle, autoScale = false)
@@ -148,5 +171,206 @@ object LrcUtils {
         }
         
         return Pair(frameText, offsetX)
+    }
+
+    private fun getPhraseFrameAtTime(
+        text: String,
+        timeSinceStart: Float,
+        lineDuration: Float,
+        renderStyle: GlyphFontEngine.FontStyle
+    ): Pair<String, Float> {
+        val pages = getOrBuildPhrasePages(text, renderStyle)
+        if (pages.isEmpty()) return Pair("", 0f)
+
+        val totalWeight = pages.sumOf { it.weight.toDouble() }.toFloat().coerceAtLeast(1f)
+        var accWeight = 0f
+
+        for (pIdx in pages.indices) {
+            val page = pages[pIdx]
+            val pageStart = (accWeight / totalWeight) * lineDuration
+            val pageEnd = ((accWeight + page.weight) / totalWeight) * lineDuration
+            val isLast = (pIdx == pages.lastIndex)
+
+            if ((timeSinceStart >= pageStart && timeSinceStart < pageEnd) || (isLast && timeSinceStart >= pageStart)) {
+                val pageDuration = (pageEnd - pageStart).coerceAtLeast(1f)
+                val timeInPage = (timeSinceStart - pageStart).coerceAtLeast(0f)
+
+                // Only insert a brief blink when an identical phrase repeats consecutively.
+                if (pIdx > 0 && page.text == pages[pIdx - 1].text) {
+                    val repeatBlinkMs = kotlin.math.min(75f, pageDuration * 0.2f)
+                    if (pageDuration > 140f && timeInPage < repeatBlinkMs) {
+                        return Pair("", 0f)
+                    }
+                }
+
+                if (page.isMarquee) {
+                    val progress = (timeInPage / pageDuration).coerceIn(0f, 1f)
+                    val endX = 24f - page.widthPx
+                    val offsetX = when {
+                        progress <= 0.20f -> 1f
+                        progress >= 0.85f -> endX
+                        else -> {
+                            val t = (progress - 0.20f) / 0.65f
+                            1f + t * (endX - 1f)
+                        }
+                    }
+                    return Pair(page.text, offsetX)
+                }
+
+                val offsetX = if (page.text.contains('\n')) {
+                    0f
+                } else {
+                    (25f - page.widthPx) / 2f
+                }
+                return Pair(page.text, offsetX)
+            }
+            accWeight += page.weight
+        }
+
+        return Pair("", 0f)
+    }
+
+    private fun getOrBuildPhrasePages(
+        text: String,
+        renderStyle: GlyphFontEngine.FontStyle
+    ): List<PhrasePage> {
+        val cached = cachedPhrasePages
+        if (cached != null && cached.first == text && cached.second == renderStyle) {
+            return cached.third
+        }
+        val built = buildPhrasePages(text, renderStyle)
+        cachedPhrasePages = Triple(text, renderStyle, built)
+        return built
+    }
+
+    private fun buildPhrasePages(
+        text: String,
+        renderStyle: GlyphFontEngine.FontStyle
+    ): List<PhrasePage> {
+        val rawTokens = text.split("\\s+".toRegex()).filter { it.isNotEmpty() }
+        if (rawTokens.isEmpty()) return emptyList()
+
+        val words = mutableListOf<String>()
+        val clauseEnds = mutableListOf<Boolean>()
+        for (raw in rawTokens) {
+            val cleaned = raw.trim { it == ',' || it == '.' || it == ';' || it == ':' || it == '(' || it == ')' || it == '"' }
+            if (cleaned.isEmpty()) continue
+            val hasPause = raw.endsWith(",") || raw.endsWith(".") || raw.endsWith("?") || raw.endsWith("!") || raw.endsWith(";")
+            words.add(cleaned)
+            clauseEnds.add(hasPause)
+        }
+        if (words.isEmpty()) return emptyList()
+
+        val pages = mutableListOf<PhrasePage>()
+        val singleLineMax = 23f
+        val canStack = (renderStyle == GlyphFontEngine.FontStyle.MICRO_3X5)
+        val stackedLineMax = 21f
+
+        var idx = 0
+        while (idx < words.size) {
+            var bestEnd = -1
+            var bestText = ""
+            var bestWidth = 0f
+
+            for (end in idx until words.size) {
+                val slice = words.subList(idx, end + 1)
+                val oneLine = slice.joinToString(" ")
+                val oneW = GlyphFontEngine.measureTextWidth(oneLine, renderStyle, autoScale = false)
+                if (oneW <= singleLineMax) {
+                    bestEnd = end
+                    bestText = oneLine
+                    bestWidth = oneW
+                    continue
+                }
+
+                if (canStack && slice.size >= 2) {
+                    var bestSplitDiff = Float.MAX_VALUE
+                    var splitCandidate: String? = null
+                    var splitMaxW = 0f
+
+                    for (split in idx until end) {
+                        val r1 = words.subList(idx, split + 1).joinToString(" ")
+                        val r2 = words.subList(split + 1, end + 1).joinToString(" ")
+                        val w1 = GlyphFontEngine.measureTextWidth(r1, renderStyle, autoScale = false)
+                        val w2 = GlyphFontEngine.measureTextWidth(r2, renderStyle, autoScale = false)
+                        if (w1 <= stackedLineMax && w2 <= stackedLineMax) {
+                            val diff = kotlin.math.abs(w1 - w2)
+                            if (diff < bestSplitDiff) {
+                                bestSplitDiff = diff
+                                splitCandidate = "$r1\n$r2"
+                                splitMaxW = kotlin.math.max(w1, w2)
+                            }
+                        }
+                    }
+
+                    if (splitCandidate != null) {
+                        bestEnd = end
+                        bestText = splitCandidate
+                        bestWidth = splitMaxW
+                        continue
+                    }
+                }
+
+                // Adding any more words will only increase width
+                break
+            }
+
+            if (bestEnd >= idx) {
+                val charCount = bestText.count { !it.isWhitespace() }
+                val pauseBonus = if (clauseEnds[bestEnd]) 1.5f else 0f
+                val weight = kotlin.math.max(4f, charCount.toFloat()) + pauseBonus
+                pages.add(PhrasePage(bestText, isMarquee = false, widthPx = bestWidth, weight = weight))
+                idx = bestEnd + 1
+            } else {
+                // Single word wider than 23px: try 2-line hyphenation on MICRO_3X5, else marquee scroll
+                val word = words[idx]
+                val pauseBonus = if (clauseEnds[idx]) 1.5f else 0f
+                var hyphenText: String? = null
+                var hyphenMaxW = 0f
+
+                if (canStack && word.length >= 2) {
+                    var bestDiff = Float.MAX_VALUE
+                    for (cut in 1 until word.length) {
+                        val p1 = word.substring(0, cut) + "-"
+                        val p2 = word.substring(cut)
+                        val w1 = GlyphFontEngine.measureTextWidth(p1, renderStyle, autoScale = false)
+                        val w2 = GlyphFontEngine.measureTextWidth(p2, renderStyle, autoScale = false)
+                        if (w1 <= stackedLineMax && w2 <= stackedLineMax) {
+                            val diff = kotlin.math.abs(w1 - w2)
+                            if (diff < bestDiff) {
+                                bestDiff = diff
+                                hyphenText = "$p1\n$p2"
+                                hyphenMaxW = kotlin.math.max(w1, w2)
+                            }
+                        }
+                    }
+                }
+
+                if (hyphenText != null) {
+                    val charCount = hyphenText.count { !it.isWhitespace() }
+                    pages.add(
+                        PhrasePage(
+                            text = hyphenText,
+                            isMarquee = false,
+                            widthPx = hyphenMaxW,
+                            weight = kotlin.math.max(4f, charCount.toFloat()) + pauseBonus
+                        )
+                    )
+                } else {
+                    val w = GlyphFontEngine.measureTextWidth(word, renderStyle, autoScale = false)
+                    pages.add(
+                        PhrasePage(
+                            text = word,
+                            isMarquee = true,
+                            widthPx = w,
+                            weight = kotlin.math.max(5f, word.length.toFloat()) + pauseBonus
+                        )
+                    )
+                }
+                idx++
+            }
+        }
+
+        return pages
     }
 }
