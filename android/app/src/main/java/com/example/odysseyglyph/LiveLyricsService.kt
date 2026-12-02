@@ -340,6 +340,17 @@ class LiveLyricsService : Service(), MusicPlaybackState.StateChangeListener, Sha
                     LiveLyricsTileService.requestTileUpdate(this)
                     OdysseyWidgetProvider.updateAllWidgets(this)
                 }
+                "REFRESH_NOTIFICATION" -> {
+                    if (isRunning) {
+                        createNotificationChannel()
+                        val notif = buildNotification()
+                        startForegroundSafely(notif, fallbackEnabled && isMicStyle(fallbackStyle))
+                        try {
+                            val nm = getSystemService(NotificationManager::class.java)
+                            nm?.notify(NOTIFICATION_ID, notif)
+                        } catch (_: Exception) {}
+                    }
+                }
                 "REFRESH_MATCH" -> {
                     if (MusicPlaybackState.hasActiveSession) {
                         currentTrackId = ""

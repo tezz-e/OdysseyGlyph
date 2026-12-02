@@ -163,16 +163,7 @@ class LiveLyricsActivity : AppCompatActivity(), MusicPlaybackState.StateChangeLi
                         requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 102)
                     }
                 }
-                prefs.edit().putString("last_used_service", "live_lyrics").apply()
-                val stopVisualizer = Intent(this, VisualizerService::class.java).apply { action = "STOP_VISUALIZER" }
-                startService(stopVisualizer)
-                
-                val startLyrics = Intent(this, LiveLyricsService::class.java).apply { action = "START_LIVE_LYRICS" }
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                    startForegroundService(startLyrics)
-                } else {
-                    startService(startLyrics)
-                }
+                startLiveLyricsService()
             } else {
                 liveMatrixMirror.clearFrame()
                 GlyphFrameBus.postFrame(ByteArray(625))
@@ -402,6 +393,40 @@ class LiveLyricsActivity : AppCompatActivity(), MusicPlaybackState.StateChangeLi
             suppressMasterSwitchCallback = false
         }
         optionsContainer.visibility = if (enabled) View.VISIBLE else View.GONE
+    }
+
+    private fun startLiveLyricsService() {
+        prefs.edit().putString("last_used_service", "live_lyrics").apply()
+        val stopVisualizer = Intent(this, VisualizerService::class.java).apply { action = "STOP_VISUALIZER" }
+        startService(stopVisualizer)
+
+        val startLyrics = Intent(this, LiveLyricsService::class.java).apply { action = "START_LIVE_LYRICS" }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            startForegroundService(startLyrics)
+        } else {
+            startService(startLyrics)
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 102 &&
+            grantResults.isNotEmpty() &&
+            grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED &&
+            prefs.getBoolean("live_lyrics_enabled", false)
+        ) {
+            if (LiveLyricsService.isRunning) {
+                startService(Intent(this, LiveLyricsService::class.java).apply {
+                    action = "REFRESH_NOTIFICATION"
+                })
+            } else {
+                startLiveLyricsService()
+            }
+        }
     }
 
     override fun onPause() {
