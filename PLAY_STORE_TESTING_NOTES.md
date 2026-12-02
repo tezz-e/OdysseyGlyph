@@ -35,6 +35,8 @@ https://play.google.com/store/apps/details?id=com.tezze.glyphodyssey
 - Testers should open and use the app periodically during the 14 days and share feedback.
 - Ship at least one update based on tester feedback before clicking **Apply for production**.
 
-## Changes in `v2.1.1` (`versionCode 8`) — Tagged on GitHub, Pending Play Console Upload
-- **Fixed `IMPORT VIDEO` button text wrapping/clipping on smaller screens (`android/app/src/main/res/layout/activity_main.xml`):**
-  - Updated `btnSelectVideo` (`IMPORT VIDEO`) and `btnVaultMain` (`PRESETS`) from fixed `layout_height="44dp"` to `layout_height="wrap_content"` + `minHeight="44dp"`, added `maxLines="1"` + `ellipsize="end"`, and added `autoSizeTextType="uniform"` (`9sp`–`12sp`) on `btnSelectVideo` so the label scales cleanly on narrower viewports or larger font settings instead of wrapping and clipping.
+## Changes in `versionCode 8` / `2.1.1` (Verified on Emulator; `.aab` Built Locally, Pending Play Console Upload)
+- **Fixed button text wrapping/clipping/truncation across screen sizes (`android/app/src/main/res/layout/activity_main.xml`):**
+  - Updated `btnLaunchLiveLyrics`, `btnLaunchVisualizer`, `btnSelectVideo`, `btnVaultMain`, `btnLaunchQuickSignal`, `btnClearQuickSignalMain`, `btnProcess`, `btnCancel`, `btnOpenGallerySuccess`, and `btnOpenManager` from fixed heights to `layout_height="wrap_content"` + `minHeight` (`40dp`/`44dp`/`48dp`), tightened horizontal padding (`12dp`–`16dp`) and `iconPadding="6dp"`, and added `gravity="center_vertical"` to the `Media Import` button row.
+  - Verified on Android emulator across `426dp`, `360dp` (1.3x font scale), and `320dp` widths: no vertical clipping and no `...` truncation.
+- **Signed Play Store Bundle:** `android/app/build/outputs/bundle/release/app-release.aab` (`versionCode 8`, `2.1.1`).
