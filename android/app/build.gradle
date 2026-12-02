@@ -5,13 +5,13 @@ plugins {
 
 android {
     namespace 'com.example.odysseyglyph'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId "com.tezze.glyphodyssey"
         minSdk 33
-        targetSdk 35
-        versionCode 6
+        targetSdk 36
+        versionCode 7
         versionName "2.1.0"
     }
 

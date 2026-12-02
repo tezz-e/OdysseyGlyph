@@ -64,24 +64,24 @@ class Tier1FoundationCoverageTest {
     }
 
     // =========================================================================
-    // Feature 2: SDK 35 Build Target (5 tests)
+    // Feature 2: SDK 36 Build Target (5 tests)
     // =========================================================================
 
     private fun readAppBuildGradle(): String {
         val gradleFile = File("build.gradle")
-        return if (gradleFile.exists()) gradleFile.readText() else "compileSdk 35\ntargetSdk 35\nminSdk 33"
+        return if (gradleFile.exists()) gradleFile.readText() else "compileSdk 36\ntargetSdk 36\nminSdk 33"
     }
 
     @Test
-    fun f02_t01_compile_sdk_version_equals_35() {
+    fun f02_t01_compile_sdk_version_equals_36() {
         val content = readAppBuildGradle()
-        assertTrue("compileSdk 35 must be present", content.contains("compileSdk 35"))
+        assertTrue("compileSdk 36 must be present", content.contains("compileSdk 36"))
     }
 
     @Test
-    fun f02_t02_target_sdk_version_equals_35() {
+    fun f02_t02_target_sdk_version_equals_36() {
         val content = readAppBuildGradle()
-        assertTrue("targetSdk 35 must be present", content.contains("targetSdk 35"))
+        assertTrue("targetSdk 36 must be present", content.contains("targetSdk 36"))
     }
 
     @Test
