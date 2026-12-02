@@ -450,12 +450,23 @@ class LiveLyricsService : Service(), MusicPlaybackState.StateChangeListener, Sha
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val stopIntent = Intent(this, LiveLyricsService::class.java).apply {
+            action = "STOP_LIVE_LYRICS"
+        }
+        val stopPendingIntent = PendingIntent.getService(
+            this,
+            1,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(title)
             .setContentText(text)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentIntent(pendingIntent)
             .setOnlyAlertOnce(true)
+            .addAction(0, "STOP", stopPendingIntent)
 
         if (openPicker) {
             val pickerAction = NotificationCompat.Action.Builder(

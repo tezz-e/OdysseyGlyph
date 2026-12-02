@@ -30,6 +30,7 @@ import kotlin.concurrent.thread
 class LiveLyricsActivity : AppCompatActivity(), MusicPlaybackState.StateChangeListener {
 
     private lateinit var prefs: SharedPreferences
+    private var suppressMasterSwitchCallback = false
     
     private lateinit var btnBack: ImageView
     private lateinit var heroTelemetryCard: FrameLayout
@@ -152,6 +153,7 @@ class LiveLyricsActivity : AppCompatActivity(), MusicPlaybackState.StateChangeLi
         optionsContainer.visibility = if (switchMaster.isChecked) View.VISIBLE else View.GONE
         
         switchMaster.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressMasterSwitchCallback) return@setOnCheckedChangeListener
             prefs.edit().putBoolean("live_lyrics_enabled", isChecked).apply()
             optionsContainer.visibility = if (isChecked) View.VISIBLE else View.GONE
             updateUIState()
@@ -381,6 +383,7 @@ class LiveLyricsActivity : AppCompatActivity(), MusicPlaybackState.StateChangeLi
             })
         } catch (_: Exception) {}
 
+        syncMasterSwitchFromPrefs()
         updateUIState()
         
         if (MusicPlaybackState.hasActiveSession && 
@@ -389,6 +392,16 @@ class LiveLyricsActivity : AppCompatActivity(), MusicPlaybackState.StateChangeLi
             onMetadataChanged(MusicPlaybackState.trackTitle, MusicPlaybackState.artist)
         }
         
+    }
+
+    private fun syncMasterSwitchFromPrefs() {
+        val enabled = prefs.getBoolean("live_lyrics_enabled", false)
+        if (switchMaster.isChecked != enabled) {
+            suppressMasterSwitchCallback = true
+            switchMaster.isChecked = enabled
+            suppressMasterSwitchCallback = false
+        }
+        optionsContainer.visibility = if (enabled) View.VISIBLE else View.GONE
     }
 
     override fun onPause() {
